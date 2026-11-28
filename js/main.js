@@ -146,21 +146,28 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
 
     appMain.innerHTML = `
-      <section class="hero-section" id="heroSection">
+        <section class="hero-section" id="heroSection">
         ${SITE_DATA.heroSlides
           .map(
             (slide, idx) => `
-          <div class="hero-slide ${idx === 0 ? "active" : ""}">
-            <img src="${slide.img}" alt="${slide.title}" />
-            <div class="hero-overlay-content">
+          <div class="hero-slide ${idx === 0 ? "is-visible" : ""}" ${idx === 0 ? 'style="transform:translateX(0)"' : ""}>
+            <img src="${slide.img}" alt="${slide.label}" />
+            <div class="hero-shade"></div>
+            <div class="hero-text">
+              <p class="hero-label">${slide.label}</p>
               <h1 class="hero-title">${slide.title}</h1>
-              <p class="hero-subtitle">${slide.subtitle}</p>
+              <a href="#${slide.route}${slide.category ? "-" + slide.category : ""}" class="hero-more" data-route="${slide.route}" ${slide.category ? `data-category="${slide.category}"` : ""}>READ MORE <svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1"><polyline points="1.5 1 6.5 6 1.5 11"></polyline></svg></a>
             </div>
           </div>`
           )
           .join("")}
-        <button class="hero-arrow prev" id="heroPrev" aria-label="Previous Slide">&#8592;</button>
-        <button class="hero-arrow next" id="heroNext" aria-label="Next Slide">&#8594;</button>
+        <div class="hero-pager" id="heroPager">
+          ${SITE_DATA.heroSlides
+            .map(
+              (s, idx) => `<button class="hero-dot ${idx === 0 ? "active" : ""}" data-i="${idx}" aria-label="Go to slide ${idx + 1}"><span class="hero-dot-num">${String(idx + 1).padStart(2, "0")}</span><span class="hero-dot-line"></span></button>`
+            )
+            .join("")}
+        </div>
       </section>
 
       <section class="philosophy-section reveal">
