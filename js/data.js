@@ -6,19 +6,32 @@ const SITE_DATA = {
 
   heroSlides: [
     {
-      title: "NINUJA NIRANDUL",
-      subtitle: "MODERN PORTRAIT & WEDDING PHOTOGRAPHY",
-      img: "images/image1.jpg"
+      label: "About Me",
+      title: "Photographer by day, storyteller at heart. Join me on every journey.",
+      route: "about",
+      category: "",
+      img: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1600&q=85"
     },
     {
-      title: "TIMELESS STORIES",
-      subtitle: "UNSTAGED, HONEST & EFFORTLESS MOMENTS",
-      img: "images/image2.jpg"
+      label: "Weddings",
+      title: "Timeless wedding stories: quiet light, honest emotion, kept forever.",
+      route: "category",
+      category: "weddings",
+      img: "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1600&q=85"
     },
     {
-      title: "EDITORIAL GRACE",
-      subtitle: "CRAFTING VISUAL POETRY IN NATURAL LIGHT",
-      img: "images/image3.jpg"
+      label: "Engagements",
+      title: "Unscripted love, captured exactly the way it felt.",
+      route: "category",
+      category: "engagements",
+      img: "https://images.unsplash.com/photo-1537633552985-df8429e8048b?auto=format&fit=crop&w=1600&q=85"
+    },
+    {
+      label: "Portfolio",
+      title: "Explore the full collection of Ninuja's finest work.",
+      route: "portfolio",
+      category: "",
+      img: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1600&q=85"
     }
   ],
 
