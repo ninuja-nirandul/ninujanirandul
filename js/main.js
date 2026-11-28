@@ -232,24 +232,70 @@ document.addEventListener("DOMContentLoaded", () => {
       </section>
     `;
 
-    // Hero Carousel Logic
+    // Hero Slider (auto + tappable numbers + swipe)
+    const HERO_DELAY = 8000;
+    const heroSlideEls = document.querySelectorAll(".hero-slide");
+    const heroDots = document.querySelectorAll(".hero-dot");
     let currentSlide = 0;
-    const slides = document.querySelectorAll(".hero-slide");
-    function showSlide(n) {
-      slides[currentSlide].classList.remove("active");
-      currentSlide = (n + slides.length) % slides.length;
-      slides[currentSlide].classList.add("active");
+    let heroBusy = false;
+    const heroHideTimers = [];
+
+    function restartHeroTimer() {
+      clearInterval(heroInterval);
+      heroInterval = setInterval(() => goToSlide(currentSlide + 1, 1), HERO_DELAY);
     }
 
-    document.getElementById("heroPrev").addEventListener("click", () => {
-      showSlide(currentSlide - 1);
-    });
-    document.getElementById("heroNext").addEventListener("click", () => {
-      showSlide(currentSlide + 1);
-    });
+    function goToSlide(n, dir) {
+      n = (n + heroSlideEls.length) % heroSlideEls.length;
+      if (n === currentSlide || heroBusy) return;
+      dir = dir || (n > currentSlide ? 1 : -1);
+      const outSlide = heroSlideEls[currentSlide];
+      const inSlide = heroSlideEls[n];
+      heroBusy = true;
 
-    clearInterval(heroInterval);
-    heroInterval = setInterval(() => showSlide(currentSlide + 1), 6500);
+      clearTimeout(heroHideTimers[n]);
+      outSlide.classList.remove("is-current");
+      inSlide.style.transition = "none";
+      inSlide.style.transform = `translateX(${dir * 100}%)`;
+      inSlide.classList.add("is-visible");
+      void inSlide.offsetWidth; // force reflow
+      inSlide.style.transition = "";
+      inSlide.style.transform = "translateX(0)";
+      outSlide.style.transform = `translateX(${-dir * 100}%)`;
+      inSlide.classList.add("is-current");
+
+      heroDots.forEach((d, i) => d.classList.toggle("active", i === n));
+      currentSlide = n;
+
+      const outIndex = Array.prototype.indexOf.call(heroSlideEls, outSlide);
+      setTimeout(() => { heroBusy = false; }, 1200);
+      heroHideTimers[outIndex] = setTimeout(() => {
+        if (outIndex !== currentSlide) outSlide.classList.remove("is-visible");
+      }, 2900);
+      restartHeroTimer();
+    }
+
+    heroDots.forEach((dot, i) => dot.addEventListener("click", () => goToSlide(i)));
+
+    // First slide text reveals on load
+    setTimeout(() => heroSlideEls[0].classList.add("is-current"), 150);
+
+    const heroEl = document.getElementById("heroSection");
+    let touchX = 0;
+    let touchY = 0;
+    heroEl.addEventListener("touchstart", (e) => {
+      touchX = e.touches[0].clientX;
+      touchY = e.touches[0].clientY;
+    }, { passive: true });
+    heroEl.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - touchX;
+      const dy = e.changedTouches[0].clientY - touchY;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+        goToSlide(currentSlide + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
+    restartHeroTimer();
 
     // Lightbox trigger for Selected Works
     document.querySelectorAll("#homeMasonry .masonry-item").forEach((el) => {
