@@ -882,16 +882,10 @@ img {
   transform: translateY(-4px);
 }
 
-.monogram-badge {
-  width: 28px;
-  height: 28px;
-  border: 1px solid #BDBDBD;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-serif);
-  font-size: 0.85rem;
-  color: var(--text-muted);
+.footer-logo {
+  width: 60px;
+  height: auto;
+  display: block;
 }
 
 /* Lightbox */
