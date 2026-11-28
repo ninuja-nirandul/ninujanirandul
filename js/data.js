@@ -17,6 +17,7 @@ const SITE_DATA = {
       title: "Timeless wedding stories: quiet light, honest emotion, kept forever.",
       route: "category",
       category: "weddings",
+      url: "",
       img: "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1600&q=85"
     },
     {
