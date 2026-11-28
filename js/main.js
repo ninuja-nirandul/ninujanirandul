@@ -156,7 +156,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="hero-text">
               <p class="hero-label">${slide.label}</p>
               <h1 class="hero-title">${slide.title}</h1>
-              <a href="#${slide.route}${slide.category ? "-" + slide.category : ""}" class="hero-more" data-route="${slide.route}" ${slide.category ? `data-category="${slide.category}"` : ""}>READ MORE <svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1"><polyline points="1.5 1 6.5 6 1.5 11"></polyline></svg></a>
+              <a ${slide.url ? `href="${slide.url}" target="_blank" rel="noopener noreferrer"` : `href="#${slide.route}${slide.category ? "-" + slide.category : ""}" data-route="${slide.route}" ${slide.category ? `data-category="${slide.category}"` : ""}`} class="hero-more">READ MORE <svg width="8" height="12" viewBox="0 0 8 12" fill="none" stroke="currentColor" stroke-width="1"><polyline points="1.5 1 6.5 6 1.5 11"></polyline></svg></a>
             </div>
           </div>`
           )
