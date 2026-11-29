@@ -10,7 +10,7 @@ const SITE_DATA = {
       title: "Photographer by day, storyteller at heart. Join me on every journey.",
       route: "about",
       category: "",
-      img: "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1600&q=85"
+      img: "images/image0HS.jpg"
     },
     {
       label: "Weddings",
@@ -18,21 +18,21 @@ const SITE_DATA = {
       route: "category",
       category: "weddings",
       url: "",
-      img: "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1600&q=85"
+      img: "images/image1HS.jpg"
     },
     {
       label: "Engagements",
       title: "Unscripted love, captured exactly the way it felt.",
       route: "category",
       category: "engagements",
-      img: "https://images.unsplash.com/photo-1537633552985-df8429e8048b?auto=format&fit=crop&w=1600&q=85"
+      img: "images/image2HS.jpg"
     },
     {
       label: "Portfolio",
       title: "Explore the full collection of Ninuja's finest work.",
       route: "portfolio",
       category: "",
-      img: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1600&q=85"
+      img: "images/image3HS.jpg"
     }
   ],
 
