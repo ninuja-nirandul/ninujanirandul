@@ -135,12 +135,12 @@ const SITE_DATA = {
   ],
 
   instagram: [
-    "images/image31.jpg",
-    "images/image32.jpg",
-    "images/image33.jpg",
-    "images/image34.jpg",
-    "images/image35.jpg",
-    "images/image36.jpg"
+    "images/image1IS.jpg",
+    "images/image2IS.jpg",
+    "images/image3IS.jpg",
+    "images/image4IS.jpg",
+    "images/image5IS.jpg",
+    "images/image6IS.jpg"
   ]
 };
 
