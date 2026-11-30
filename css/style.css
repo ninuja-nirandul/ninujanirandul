@@ -81,6 +81,13 @@ img {
   text-transform: uppercase;
 }
 
+@media (max-width: 600px) {
+  .brand-logo {
+    font-size: 1rem;
+    letter-spacing: 0.24em;
+  }
+}
+
 .menu-toggle {
   position: absolute;
   right: 32px;
