@@ -93,8 +93,8 @@ const SITE_DATA = {
       author: "AMAYA & DEVON — COLOMBO"
     },
     {
-      quote: "“The calm presence, attention to natural light, and timeless black-and-white tones exceeded everything we dreamed of.”",
-      author: "SOPHIA & LIAM — ELLA"
+      quote: "“Amazing photographer! Very creative, professional, and talented. Every picture tells a beautiful story. Highly recommended! ❤️📸”",
+      author: "MS. KAVEESHA JAYASINGHE"
     }
   ],
 
