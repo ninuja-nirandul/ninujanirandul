@@ -10,7 +10,7 @@ const SITE_DATA = {
       title: "Photographer by day, storyteller at heart. Join me on every journey.",
       route: "about",
       category: "",
-      img: "images/image0HS.jpg"
+      img: "images/image1HS.jpg"
     },
     {
       label: "Weddings",
@@ -18,21 +18,21 @@ const SITE_DATA = {
       route: "category",
       category: "weddings",
       url: "",
-      img: "images/image1HS.jpg"
+      img: "images/image2HS.jpg"
     },
     {
       label: "Engagements",
       title: "Unscripted love, captured exactly the way it felt.",
       route: "category",
       category: "engagements",
-      img: "images/image2HS.jpg"
+      img: "images/image3HS.jpg"
     },
     {
       label: "Portfolio",
       title: "Explore the full collection of Ninuja's finest work.",
       route: "portfolio",
       category: "",
-      img: "images/image3HS.jpg"
+      img: "images/image4HS.jpg"
     }
   ],
 
