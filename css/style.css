@@ -883,7 +883,7 @@ img {
 }
 
 .footer-logo {
-  --logo-w: min(360px, 90vw);   /*Size*/
+  --logo-w: min(210px, 90vw);   /*Size*/
   width: var(--logo-w);
   aspect-ratio: 1 / 1;
   margin-top: calc(var(--logo-w) * -0.45);     /*Top Space*/
