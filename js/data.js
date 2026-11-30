@@ -89,11 +89,11 @@ const SITE_DATA = {
       author: "ELENA & MARCUS — KANDY"
     },
     {
-      quote: "“Nothing felt stiff or posed. Every frame looks like an editorial magazine spread while still feeling deeply personal and true to who we are.”",
+      quote: "“I’m extremely happy with the photo editing service! You did an amazing job editing my photos. The pictures turned out absolutely beautiful, with excellent quality and a lovely finish❤️✨”",
       author: "AMAYA & DEVON — COLOMBO"
     },
     {
-      quote: "“Amazing photographer! Very creative, professional, and talented. Every picture tells a beautiful story. Highly recommended! ❤️📸”",
+      quote: "“Best and lovely photographer! Full with professional, creative ideas and really talented. Highly recommended...🫶🏻📸”",
       author: "MS. KAVEESHA JAYASINGHE"
     }
   ],
