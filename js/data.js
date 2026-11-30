@@ -85,12 +85,12 @@ const SITE_DATA = {
 
   testimonials: [
     {
-      quote: "“Ninuja captured the quiet, unscripted moments between us with such grace. Looking through our gallery feels like reliving the exact emotion of the day.”",
+      quote: "“🤍”",
       author: "ELENA & MARCUS — KANDY"
     },
     {
-      quote: "“I’m extremely happy with the photo editing service! You did an amazing job editing my photos. The pictures turned out absolutely beautiful, with excellent quality and a lovely finish❤️✨”",
-      author: "AMAYA & DEVON — COLOMBO"
+      quote: "“I'm really happy with the photos your editing works . Keep it up the amazing works ❤️✨”",
+      author: "MS. SHASHIPRABHA DISSANAYAKA"
     },
     {
       quote: "“Best and lovely photographer! Full with professional, creative ideas and really talented. Highly recommended...🫶🏻📸”",
