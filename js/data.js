@@ -86,7 +86,11 @@ const SITE_DATA = {
   testimonials: [
     {
       quote: "“🤍”",
-      author: "ELENA & MARCUS — KANDY"
+      author: "Unknown"
+    },
+    {
+      quote: "“🤍”",
+      author: "MS. SITHUMI MUDANNAYAKE"
     },
     {
       quote: "“I'm really happy with the photos your editing works . Keep it up the amazing works ❤️✨”",
