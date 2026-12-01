@@ -34,7 +34,7 @@ p.lead{max-width:44ch;margin:0 auto;color:var(--mute);font-size:clamp(15px,1.7vw
 .in{opacity:0;transform:translateY(20px);animation:up 1s ease forwards}
 .d1{animation-delay:.1s}.d2{animation-delay:.3s}.d3{animation-delay:.5s}.d4{animation-delay:.7s}
 @keyframes up{to{opacity:1;transform:none}}
-#festive-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#festive-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;will-change:transform}
 @media (prefers-reduced-motion:reduce){.orb,.in{animation:none;opacity:1;transform:none}#festive-canvas{display:none}}
 </style>
 </head>
@@ -70,15 +70,14 @@ document.getElementById("ss").textContent=p(Math.floor(d%6e4/1e3));
 }
 tick();setInterval(tick,1000);
 
-// Unified Festive Canvas:
-// 1. Snowfall with crystalline snowflakes (හිමමල්)
-// 2. Santa & Reindeer flying across the sky every 30s with sparkle trail
-// 3. Bottom row of Christmas trees with multi-colored twinkling lights
-// 4. Winter-dressed children playing a snowball fight & running joyfully among the trees
+// High-Performance 60fps Festive Canvas Engine:
+// - Offscreen pre-rendered pine trees & ground cache (single drawImage per frame)
+// - Pre-rendered crystalline snowflake & radial glow sprites (zero shadowBlur overhead)
+// - Capped DPR (max 1.5), cached theme state, and automatic pause when tab is hidden
 (function(){
   const canvas = document.getElementById("festive-canvas");
   if (!canvas) return;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: true });
   const root = document.documentElement;
   const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -86,66 +85,129 @@ tick();setInterval(tick,1000);
   let width = 0;
   let height = 0;
   let dpr = 1;
+  let darkTheme = false;
 
-  // --- Theme Helper ---
-  function isDarkMode() {
-    const theme = root.getAttribute("data-theme");
-    if (theme === "dark") return true;
-    if (theme === "light") return false;
-    return darkMQ.matches;
+  // Cached theme colors (updated only on load/theme change)
+  let themeColors = {
+    fg: "#141414",
+    dot: "rgba(165, 162, 155, 0.75)",
+    snowball: "#dcd8cf",
+    sparkleGold: "rgba(186, 142, 62, 1)",
+    sparkleSilver: "rgba(145, 152, 162, 1)"
+  };
+
+  function updateThemeState() {
+    const attr = root.getAttribute("data-theme");
+    darkTheme = attr === "dark" ? true : (attr === "light" ? false : darkMQ.matches);
+    if (darkTheme) {
+      themeColors.fg = "#f1efea";
+      themeColors.dot = "rgba(255, 255, 255, 0.9)";
+      themeColors.snowball = "#ffffff";
+      themeColors.sparkleGold = "rgba(245, 212, 135, 1)";
+      themeColors.sparkleSilver = "rgba(235, 240, 248, 1)";
+    } else {
+      themeColors.fg = "#141414";
+      themeColors.dot = "rgba(165, 162, 155, 0.75)";
+      themeColors.snowball = "#dcd8cf";
+      themeColors.sparkleGold = "rgba(186, 142, 62, 1)";
+      themeColors.sparkleSilver = "rgba(145, 152, 162, 1)";
+    }
   }
+
+  // --- Offscreen Sprite Factory (Eliminates shadowBlur & trig loops) ---
+  function createSnowflakeSprite(color) {
+    const size = 48;
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const sctx = c.getContext("2d");
+    const r = 19;
+
+    sctx.translate(size * 0.5, size * 0.5);
+    sctx.strokeStyle = color;
+    sctx.lineWidth = 2.2;
+    sctx.lineCap = "round";
+
+    for (let i = 0; i < 6; i++) {
+      sctx.rotate(Math.PI / 3);
+      sctx.beginPath();
+      sctx.moveTo(0, 0);
+      sctx.lineTo(0, -r);
+      sctx.stroke();
+
+      const b1 = r * 0.48, t1 = r * 0.24;
+      sctx.beginPath();
+      sctx.moveTo(-t1 * 0.7, -b1 - t1 * 0.6);
+      sctx.lineTo(0, -b1);
+      sctx.lineTo(t1 * 0.7, -b1 - t1 * 0.6);
+      sctx.stroke();
+
+      const b2 = r * 0.74, t2 = r * 0.18;
+      sctx.beginPath();
+      sctx.moveTo(-t2 * 0.7, -b2 - t2 * 0.6);
+      sctx.lineTo(0, -b2);
+      sctx.lineTo(t2 * 0.7, -b2 - t2 * 0.6);
+      sctx.stroke();
+    }
+    return c;
+  }
+
+  function createGlowSprite(hexColor) {
+    const size = 32;
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const gctx = c.getContext("2d");
+    const half = size * 0.5;
+
+    const grad = gctx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0, hexColor);
+    grad.addColorStop(0.32, hexColor + "aa");
+    grad.addColorStop(0.7, hexColor + "28");
+    grad.addColorStop(1, hexColor + "00");
+
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, size, size);
+    return c;
+  }
+
+  const snowflakeSprites = {
+    dark: createSnowflakeSprite("rgba(255, 255, 255, 0.95)"),
+    light: createSnowflakeSprite("rgba(150, 147, 140, 0.85)")
+  };
+
+  const bulbPalette = [
+    "#ff4d5a", // Festive Red
+    "#ffbe3b", // Warm Gold / Amber
+    "#2ce68a", // Emerald Green
+    "#4cc9ff", // Ice Blue
+    "#fff3d1"  // Warm White
+  ];
+
+  const glowSprites = {};
+  for (let i = 0; i < bulbPalette.length; i++) {
+    glowSprites[bulbPalette[i]] = createGlowSprite(bulbPalette[i]);
+  }
+  const starGlowSprite = createGlowSprite("#f5c84c");
+  const noseGlowSprite = createGlowSprite("#e64848");
 
   // --- 1. Snowfall & Crystalline Snowflakes ---
   let snowParticles = [];
-  function createSnowParticle(randomY) {
+  function resetSnowParticle(pt, randomY) {
     const isCrystal = Math.random() < 0.22;
-    return {
-      x: Math.random() * width,
-      y: randomY ? Math.random() * height : -15,
-      isCrystal: isCrystal,
-      radius: isCrystal ? (Math.random() * 4.5 + 4.5) : (Math.random() * 2.2 + 0.9),
-      speedY: isCrystal ? (Math.random() * 0.45 + 0.35) : (Math.random() * 0.65 + 0.25),
-      driftX: Math.random() * 0.3 - 0.15,
-      swayPhase: Math.random() * Math.PI * 2,
-      swaySpeed: Math.random() * 0.015 + 0.008,
-      swayAmp: isCrystal ? (Math.random() * 0.45 + 0.25) : (Math.random() * 0.3 + 0.1),
-      angle: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 0.016,
-      opacity: isCrystal ? (Math.random() * 0.35 + 0.45) : (Math.random() * 0.45 + 0.25)
-    };
-  }
-
-  function drawCrystalSnowflake(x, y, r, angle, color, alpha) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = alpha;
-    ctx.lineWidth = Math.max(0.85, r * 0.13);
-    ctx.lineCap = "round";
-
-    for (let i = 0; i < 6; i++) {
-      ctx.rotate(Math.PI / 3);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -r);
-      ctx.stroke();
-
-      const b1 = r * 0.48, t1 = r * 0.24;
-      ctx.beginPath();
-      ctx.moveTo(-t1 * 0.7, -b1 - t1 * 0.6);
-      ctx.lineTo(0, -b1);
-      ctx.lineTo(t1 * 0.7, -b1 - t1 * 0.6);
-      ctx.stroke();
-
-      const b2 = r * 0.74, t2 = r * 0.18;
-      ctx.beginPath();
-      ctx.moveTo(-t2 * 0.7, -b2 - t2 * 0.6);
-      ctx.lineTo(0, -b2);
-      ctx.lineTo(t2 * 0.7, -b2 - t2 * 0.6);
-      ctx.stroke();
-    }
-    ctx.restore();
+    pt.x = Math.random() * width;
+    pt.y = randomY ? Math.random() * height : -15;
+    pt.isCrystal = isCrystal;
+    pt.radius = isCrystal ? (Math.random() * 4.5 + 4.5) : (Math.random() * 2.2 + 0.9);
+    pt.speedY = isCrystal ? (Math.random() * 0.45 + 0.35) : (Math.random() * 0.65 + 0.25);
+    pt.driftX = Math.random() * 0.3 - 0.15;
+    pt.swayPhase = Math.random() * Math.PI * 2;
+    pt.swaySpeed = Math.random() * 0.015 + 0.008;
+    pt.swayAmp = isCrystal ? (Math.random() * 0.45 + 0.25) : (Math.random() * 0.3 + 0.1);
+    pt.angle = Math.random() * Math.PI * 2;
+    pt.spin = (Math.random() - 0.5) * 0.016;
+    pt.opacity = isCrystal ? (Math.random() * 0.35 + 0.45) : (Math.random() * 0.45 + 0.25);
+    return pt;
   }
 
   // --- 2. Santa Sleigh & Sparkle Trail (30s Interval) ---
@@ -171,7 +233,7 @@ tick();setInterval(tick,1000);
   scheduleSanta();
 
   function emitSparkle(x, y) {
-    if (sparkles.length > 140) return;
+    if (sparkles.length > 90) return;
     sparkles.push({
       x: x + (Math.random() - 0.5) * 14,
       y: y + (Math.random() - 0.5) * 12,
@@ -232,7 +294,6 @@ tick();setInterval(tick,1000);
     // Animated Galloping Legs
     const legSwing = Math.sin(phase) * 5;
     ctx.lineWidth = 2.1;
-    // Back legs
     ctx.beginPath();
     ctx.moveTo(-15, 5);
     ctx.lineTo(-23 - legSwing * 0.6, 16);
@@ -246,7 +307,6 @@ tick();setInterval(tick,1000);
     ctx.lineTo(-19 + legSwing * 0.6, 22);
     ctx.stroke();
 
-    // Front legs
     ctx.globalAlpha = alpha;
     ctx.beginPath();
     ctx.moveTo(8, 4);
@@ -261,18 +321,19 @@ tick();setInterval(tick,1000);
     ctx.lineTo(17 - legSwing * 0.6, 19);
     ctx.stroke();
 
-    // Rudolph's glowing red nose on lead reindeer
+    // Rudolph's glowing red nose using fast radial sprite
     if (isLead) {
       ctx.globalAlpha = alpha;
+      ctx.drawImage(noseGlowSprite, 36 - 8, -16.5 - 8, 16, 16);
       ctx.fillStyle = "#e64848";
       ctx.beginPath();
-      ctx.arc(36, -16.5, 2.6 + Math.sin(phase * 1.5) * 0.4, 0, Math.PI * 2);
+      ctx.arc(36, -16.5, 2.5 + Math.sin(phase * 1.5) * 0.35, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
   }
 
-  function drawSantaRig(now, dark) {
+  function drawSantaRig(now) {
     if (santaStartTime === null) return;
     const elapsed = now - santaStartTime;
     if (elapsed > SANTA_FLIGHT_MS) {
@@ -304,10 +365,10 @@ tick();setInterval(tick,1000);
     if (t < 0.08) alpha *= (t / 0.08);
     else if (t > 0.92) alpha *= ((1 - t) / 0.08);
 
-    const fgColor = dark ? "#f1efea" : "#141414";
+    const fgColor = themeColors.fg;
     const gallopPhase = now * 0.0085;
 
-    if (now - lastSparkleEmit > 55) {
+    if (now - lastSparkleEmit > 60) {
       lastSparkleEmit = now;
       emitSparkle(x + 25 * scale, y + 12 * scale);
     }
@@ -418,19 +479,19 @@ tick();setInterval(tick,1000);
     ctx.restore();
   }
 
-  // --- 3. Bottom Row of Christmas Trees with Multi-Colored Twinkling Lights ---
-  const bulbPalette = [
-    "#ff4d5a", // Festive Red
-    "#ffbe3b", // Warm Gold / Amber
-    "#2ce68a", // Emerald Green
-    "#4cc9ff", // Ice Blue
-    "#fff3d1"  // Warm White
-  ];
+  // --- 3. Offscreen Cached Pine Trees + Fast Twinkling Lights ---
+  const treeCacheCanvas = document.createElement("canvas");
+  const treeCacheCtx = treeCacheCanvas.getContext("2d");
+  const TREE_BAND_HEIGHT = 135;
   let trees = [];
 
-  function buildTrees() {
+  function getGroundY(x) {
+    return height - 8 - Math.sin((x / Math.max(1, width)) * Math.PI * 2) * 3.5;
+  }
+
+  function buildTreesAndCache() {
     trees = [];
-    const spacing = width < 600 ? 76 : 98;
+    const spacing = width < 600 ? 78 : 100;
     const count = Math.ceil(width / spacing) + 2;
 
     for (let i = -1; i < count; i++) {
@@ -440,143 +501,147 @@ tick();setInterval(tick,1000);
       const frac2 = seed2 - Math.floor(seed2);
 
       const cx = i * spacing + spacing * 0.5 + (frac - 0.5) * (spacing * 0.34);
-      // Keep center slightly lower so footer text ("www.ninujanirandul.com") remains clear
       const distFromCenter = Math.abs(cx - width * 0.5) / (width * 0.5);
       const edgeBoost = 0.82 + Math.min(1, distFromCenter) * 0.28;
 
       const h = (56 + frac2 * 44) * edgeBoost;
       const w = h * (0.62 + frac * 0.14);
       const layer = i % 3 === 0 ? 0 : (i % 3 === 1 ? 1 : 2);
+      const baseY = getGroundY(cx) + 2;
+      const topY = baseY - h;
 
-      const bulbCount = layer === 2 ? 8 : (layer === 1 ? 6 : 4);
+      const bulbCount = layer === 2 ? 7 : (layer === 1 ? 5 : 4);
       const bulbs = [];
       for (let b = 0; b < bulbCount; b++) {
         const prog = (b + 0.8) / (bulbCount + 0.8);
         const sweep = Math.sin(b * 2.25 + (frac + frac2) * 6.28);
+        const color = bulbPalette[(Math.abs(i) * 3 + b) % bulbPalette.length];
         bulbs.push({
-          prog: prog,
-          sweep: sweep,
-          color: bulbPalette[(Math.abs(i) * 3 + b) % bulbPalette.length],
+          x: cx + sweep * (w * 0.44) * prog,
+          y: topY + h * (0.18 + prog * 0.72),
+          baseR: layer === 2 ? 2.1 : 1.65,
+          color: color,
+          glowSprite: glowSprites[color],
           speed: 0.0022 + ((b * 0.37 + frac) % 0.0022),
           phase: (b * 1.3 + frac2 * 6.28)
         });
       }
 
       trees.push({
-        cx, h, w, layer, bulbs,
+        cx, h, w, layer, baseY, topY, bulbs,
         hasStar: layer > 0,
         starPhase: i * 0.7
       });
     }
     trees.sort((a, b) => a.layer - b.layer);
-  }
 
-  function getGroundY(x) {
-    // Gentle snowbank curve along bottom edge
-    return height - 8 - Math.sin((x / Math.max(1, width)) * Math.PI * 2) * 3.5;
-  }
+    // Pre-render static snow ground & pine tree silhouettes to offscreen canvas
+    const bandH = Math.min(height, TREE_BAND_HEIGHT);
+    treeCacheCanvas.width = Math.max(1, Math.floor(width * dpr));
+    treeCacheCanvas.height = Math.max(1, Math.floor(bandH * dpr));
+    treeCacheCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    treeCacheCtx.clearRect(0, 0, width, bandH);
 
-  function drawTreesAndGround(now, dark) {
-    const fgColor = dark ? "#f1efea" : "#141414";
-    const layerAlphas = dark ? [0.11, 0.16, 0.22] : [0.075, 0.115, 0.155];
+    const offsetY = height - bandH;
+    const fgColor = themeColors.fg;
+    const layerAlphas = darkTheme ? [0.11, 0.16, 0.22] : [0.075, 0.115, 0.155];
 
-    // Soft snow-drift ground strip along the bottom edge
-    ctx.save();
-    ctx.fillStyle = fgColor;
-    ctx.globalAlpha = dark ? 0.18 : 0.12;
-    ctx.beginPath();
-    ctx.moveTo(0, height);
+    // Snow drift ground strip
+    treeCacheCtx.fillStyle = fgColor;
+    treeCacheCtx.globalAlpha = darkTheme ? 0.18 : 0.12;
+    treeCacheCtx.beginPath();
+    treeCacheCtx.moveTo(0, bandH);
     for (let x = 0; x <= width + 20; x += 24) {
-      ctx.lineTo(x, getGroundY(x));
+      treeCacheCtx.lineTo(x, getGroundY(x) - offsetY);
     }
-    ctx.lineTo(width, height);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    treeCacheCtx.lineTo(width, bandH);
+    treeCacheCtx.closePath();
+    treeCacheCtx.fill();
 
+    // Tree silhouettes
     for (let i = 0; i < trees.length; i++) {
       const t = trees[i];
-      const baseY = getGroundY(t.cx) + 2;
-      const topY = baseY - t.h;
+      const baseY = t.baseY - offsetY;
+      const topY = t.topY - offsetY;
 
       const t1Bot = topY + t.h * 0.42;
       const t1W = t.w * 0.46;
-      const t2Top = topY + t.h * 0.26;
       const t2Bot = topY + t.h * 0.72;
       const t2W = t.w * 0.74;
-      const t3Top = topY + t.h * 0.52;
       const t3W = t.w;
 
-      // Tree Silhouette
-      ctx.save();
-      ctx.fillStyle = fgColor;
-      ctx.globalAlpha = layerAlphas[t.layer];
-      ctx.beginPath();
-      ctx.moveTo(t.cx, topY);
-      ctx.lineTo(t.cx + t1W * 0.5, t1Bot);
-      ctx.lineTo(t.cx + t2W * 0.24, t1Bot);
-      ctx.lineTo(t.cx + t2W * 0.5, t2Bot);
-      ctx.lineTo(t.cx + t3W * 0.26, t2Bot);
-      ctx.lineTo(t.cx + t3W * 0.5, baseY);
-      ctx.lineTo(t.cx - t3W * 0.5, baseY);
-      ctx.lineTo(t.cx - t3W * 0.26, t2Bot);
-      ctx.lineTo(t.cx - t2W * 0.5, t2Bot);
-      ctx.lineTo(t.cx - t2W * 0.24, t1Bot);
-      ctx.lineTo(t.cx - t1W * 0.5, t1Bot);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      treeCacheCtx.fillStyle = fgColor;
+      treeCacheCtx.globalAlpha = layerAlphas[t.layer];
+      treeCacheCtx.beginPath();
+      treeCacheCtx.moveTo(t.cx, topY);
+      treeCacheCtx.lineTo(t.cx + t1W * 0.5, t1Bot);
+      treeCacheCtx.lineTo(t.cx + t2W * 0.24, t1Bot);
+      treeCacheCtx.lineTo(t.cx + t2W * 0.5, t2Bot);
+      treeCacheCtx.lineTo(t.cx + t3W * 0.26, t2Bot);
+      treeCacheCtx.lineTo(t.cx + t3W * 0.5, baseY);
+      treeCacheCtx.lineTo(t.cx - t3W * 0.5, baseY);
+      treeCacheCtx.lineTo(t.cx - t3W * 0.26, t2Bot);
+      treeCacheCtx.lineTo(t.cx - t2W * 0.5, t2Bot);
+      treeCacheCtx.lineTo(t.cx - t2W * 0.24, t1Bot);
+      treeCacheCtx.lineTo(t.cx - t1W * 0.5, t1Bot);
+      treeCacheCtx.closePath();
+      treeCacheCtx.fill();
+    }
+  }
 
-      // Star Topper
+  function drawTreesAndLights(now) {
+    const bandH = Math.min(height, TREE_BAND_HEIGHT);
+    // Single hardware-accelerated blit for all trees & ground
+    ctx.drawImage(treeCacheCanvas, 0, height - bandH, width, bandH);
+
+    // Fast sprite-based twinkling stars & bulbs (no shadowBlur!)
+    for (let i = 0; i < trees.length; i++) {
+      const t = trees[i];
+
       if (t.hasStar) {
         const starPulse = 0.65 + 0.35 * Math.sin(now * 0.003 + t.starPhase);
         const sr = (t.layer === 2 ? 3.5 : 2.7) * (0.9 + starPulse * 0.18);
-        const sy = topY - 2.5;
+        const sy = t.topY - 2.5;
+        const glowSize = sr * 5.2;
 
-        ctx.save();
-        ctx.translate(t.cx, sy);
+        ctx.globalAlpha = (0.35 + starPulse * 0.45);
+        ctx.drawImage(starGlowSprite, t.cx - glowSize * 0.5, sy - glowSize * 0.5, glowSize, glowSize);
+
         ctx.fillStyle = "#f5c84c";
-        ctx.globalAlpha = 0.55 + starPulse * 0.42;
-        ctx.shadowColor = "rgba(245, 200, 76, 0.85)";
-        ctx.shadowBlur = 6;
+        ctx.globalAlpha = 0.65 + starPulse * 0.35;
         ctx.beginPath();
-        ctx.moveTo(0, -sr);
-        ctx.lineTo(sr * 0.3, -sr * 0.3);
-        ctx.lineTo(sr, 0);
-        ctx.lineTo(sr * 0.3, sr * 0.3);
-        ctx.lineTo(0, sr);
-        ctx.lineTo(-sr * 0.3, sr * 0.3);
-        ctx.lineTo(-sr, 0);
-        ctx.lineTo(-sr * 0.3, -sr * 0.3);
+        ctx.moveTo(t.cx, sy - sr);
+        ctx.lineTo(t.cx + sr * 0.3, sy - sr * 0.3);
+        ctx.lineTo(t.cx + sr, sy);
+        ctx.lineTo(t.cx + sr * 0.3, sy + sr * 0.3);
+        ctx.lineTo(t.cx, sy + sr);
+        ctx.lineTo(t.cx - sr * 0.3, sy + sr * 0.3);
+        ctx.lineTo(t.cx - sr, sy);
+        ctx.lineTo(t.cx - sr * 0.3, sy - sr * 0.3);
         ctx.closePath();
         ctx.fill();
-        ctx.restore();
       }
 
-      // Multi-Colored Twinkling Fairy Bulbs
       for (let b = 0; b < t.bulbs.length; b++) {
         const bulb = t.bulbs[b];
         const twinkle = 0.5 + 0.5 * Math.sin(now * bulb.speed + bulb.phase);
-        const alpha = 0.18 + Math.pow(twinkle, 1.6) * 0.82;
-        const r = (t.layer === 2 ? 2.15 : 1.7) * (0.78 + twinkle * 0.36);
+        const alpha = 0.2 + twinkle * twinkle * 0.8;
+        const r = bulb.baseR * (0.8 + twinkle * 0.35);
 
-        const by = topY + t.h * (0.18 + bulb.prog * 0.72);
-        const maxHalfW = (t.w * 0.44) * bulb.prog;
-        const bx = t.cx + bulb.sweep * maxHalfW;
+        if (twinkle > 0.45) {
+          const gSize = r * 6.5;
+          ctx.globalAlpha = alpha * 0.65;
+          ctx.drawImage(bulb.glowSprite, bulb.x - gSize * 0.5, bulb.y - gSize * 0.5, gSize, gSize);
+        }
 
-        ctx.save();
         ctx.fillStyle = bulb.color;
         ctx.globalAlpha = alpha;
-        if (twinkle > 0.55) {
-          ctx.shadowColor = bulb.color;
-          ctx.shadowBlur = 6 * twinkle;
-        }
         ctx.beginPath();
-        ctx.arc(bx, by, r, 0, Math.PI * 2);
+        ctx.arc(bulb.x, bulb.y, r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
     }
+    ctx.globalAlpha = 1;
   }
 
   // --- 4. Children Playing Snowball Fight & Running Among the Trees ---
@@ -586,7 +651,7 @@ tick();setInterval(tick,1000);
   let fightState = {
     timer: 0,
     nextThrowIn: 1400,
-    turn: 0, // 0 = left child throws, 1 = right child throws
+    turn: 0,
     leftThrowAnim: 0,
     rightThrowAnim: 0,
     leftDuckAnim: 0,
@@ -619,8 +684,8 @@ tick();setInterval(tick,1000);
   }
 
   function spawnSnowPuff(x, y) {
-    for (let i = 0; i < 11; i++) {
-      const angle = (Math.PI * 2 * i) / 11 + (Math.random() - 0.5) * 0.4;
+    for (let i = 0; i < 10; i++) {
+      const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.4;
       const spd = Math.random() * 1.8 + 0.6;
       snowPuffs.push({
         x: x,
@@ -634,8 +699,7 @@ tick();setInterval(tick,1000);
     }
   }
 
-  // Draws a charming winter-dressed child silhouette (coat, scarf, winter hat/earmuffs, mittens, boots)
-  function drawChildFigure(opts) {
+  function drawChildFigure(opts, now) {
     const {
       x, y, dir, scale, fgColor, alpha,
       stridePhase, throwProgress, duckProgress,
@@ -646,7 +710,6 @@ tick();setInterval(tick,1000);
     ctx.translate(x, y);
     ctx.scale(dir * scale, scale);
 
-    // Slight crouch when ducking a snowball or winding up a throw
     const crouchY = duckProgress * 5 + Math.sin(throwProgress * Math.PI) * 1.8;
     const bounceY = isStanding ? 0 : -Math.abs(Math.sin(stridePhase)) * 2.6;
     ctx.translate(0, crouchY + bounceY);
@@ -664,7 +727,6 @@ tick();setInterval(tick,1000);
     ctx.globalAlpha = alpha;
     ctx.lineWidth = 3.1;
     if (isStanding) {
-      // Planted playful stance
       ctx.beginPath();
       ctx.moveTo(-2.5, -11);
       ctx.lineTo(-4.5, -1.5);
@@ -672,7 +734,6 @@ tick();setInterval(tick,1000);
       ctx.lineTo(4.5, -1.5);
       ctx.stroke();
     } else {
-      // Running stride
       const swing = Math.sin(stridePhase) * 6.5;
       const kneeLift = Math.max(0, Math.cos(stridePhase)) * 3;
       ctx.beginPath();
@@ -683,7 +744,7 @@ tick();setInterval(tick,1000);
       ctx.stroke();
     }
 
-    // Torso (Winter Puffer Coat / A-line silhouette)
+    // Torso
     ctx.save();
     ctx.translate(0, -11);
     ctx.rotate(lean);
@@ -696,32 +757,29 @@ tick();setInterval(tick,1000);
     ctx.closePath();
     ctx.fill();
 
-    // Flowing Winter Scarf (subtle festive accent)
-    ctx.save();
+    // Flowing Winter Scarf
     ctx.fillStyle = scarfColor;
     ctx.strokeStyle = scarfColor;
     ctx.globalAlpha = Math.min(0.9, alpha * 1.45);
-    // Neck wrap
     ctx.beginPath();
     ctx.roundRect(-4.6, -12.5, 9.2, 3, 1.5);
     ctx.fill();
-    // Trailing scarf tail fluttering behind
-    const flutter = Math.sin(stridePhase * 1.4 + performance.now() * 0.007) * 2.2;
+
+    const flutter = Math.sin(stridePhase * 1.4 + now * 0.007) * 2.2;
     ctx.lineWidth = 2.3;
     ctx.beginPath();
     ctx.moveTo(-3.5, -11);
     ctx.quadraticCurveTo(-8.5, -9 + flutter, -12.5, -5.5 - flutter * 0.6);
     ctx.stroke();
-    ctx.restore();
 
-    // Head
+    // Head & Hat
     ctx.fillStyle = fgColor;
+    ctx.strokeStyle = fgColor;
     ctx.globalAlpha = alpha;
     ctx.beginPath();
     ctx.arc(0.5, -16.8, 4.6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Winter Hat (Beanie with pom-pom or earflaps)
     ctx.beginPath();
     ctx.arc(0.3, -17.8, 4.8, Math.PI * 1.02, Math.PI * 2.02);
     ctx.fill();
@@ -730,7 +788,6 @@ tick();setInterval(tick,1000);
       ctx.arc(-1.8, -23.2, 1.9, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Cute earflap
       ctx.beginPath();
       ctx.arc(-3.5, -16.5, 1.7, 0, Math.PI * 2);
       ctx.fill();
@@ -739,24 +796,19 @@ tick();setInterval(tick,1000);
     // Arms & Mittens
     ctx.lineWidth = 2.6;
     if (isStanding) {
-      // Throwing / cheering arm animation
       const armAngle = throwProgress > 0
-        ? (-1.9 + throwProgress * 2.5) // Wind back -> whip forward
-        : (-0.4 + Math.sin(performance.now() * 0.005 + x) * 0.25);
-      ctx.save();
+        ? (-1.9 + throwProgress * 2.5)
+        : (-0.4 + Math.sin(now * 0.005 + x) * 0.25);
       ctx.translate(1.5, -9.5);
       ctx.rotate(armAngle);
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.lineTo(7.5, 0);
       ctx.stroke();
-      // Mitten
       ctx.beginPath();
       ctx.arc(8.2, 0, 1.7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     } else {
-      // Joyful pumping running arms
       const armSwing = Math.sin(stridePhase + Math.PI) * 5.2;
       ctx.beginPath();
       ctx.moveTo(0, -9.5);
@@ -767,17 +819,15 @@ tick();setInterval(tick,1000);
       ctx.fill();
     }
 
-    ctx.restore(); // End torso
-    ctx.restore(); // End child
+    ctx.restore();
+    ctx.restore();
   }
 
-  function updateAndDrawChildren(now, dt, dark) {
-    const fgColor = dark ? "#f1efea" : "#141414";
-    const childAlpha = dark ? 0.62 : 0.48;
-    const snowballColor = dark ? "#ffffff" : "#dcd8cf";
+  function updateAndDrawChildren(now, dt) {
+    const fgColor = themeColors.fg;
+    const childAlpha = darkTheme ? 0.62 : 0.48;
+    const snowballColor = themeColors.snowball;
 
-    // --- A. Snowball Fight Duo (Positioned cleanly on the left/right-of-center flanks among the trees) ---
-    // Placing them around 24% and 40% (or symmetric flanks away from center footer text)
     const leftPlayerX = Math.max(48, width * 0.22);
     const rightPlayerX = Math.max(leftPlayerX + 95, Math.min(width - 48, width * 0.38));
     const leftGroundY = getGroundY(leftPlayerX);
@@ -823,7 +873,6 @@ tick();setInterval(tick,1000);
       }
     }
 
-    // Draw the two snowball-fighting children
     drawChildFigure({
       x: leftPlayerX,
       y: leftGroundY,
@@ -837,7 +886,7 @@ tick();setInterval(tick,1000);
       scarfColor: "#e0525c",
       hasPomHat: true,
       isStanding: true
-    });
+    }, now);
 
     drawChildFigure({
       x: rightPlayerX,
@@ -852,9 +901,9 @@ tick();setInterval(tick,1000);
       scarfColor: "#3b9eff",
       hasPomHat: false,
       isStanding: true
-    });
+    }, now);
 
-    // Update & Draw Flying Snowballs
+    // Flying Snowballs
     for (let i = snowballs.length - 1; i >= 0; i--) {
       const sb = snowballs[i];
       sb.progress += sb.speed * dt;
@@ -871,24 +920,24 @@ tick();setInterval(tick,1000);
       const linearY = sb.startY + (sb.endY - sb.startY) * sb.progress;
       const curY = linearY - Math.sin(sb.progress * Math.PI) * sb.arcHeight;
 
-      ctx.save();
       ctx.fillStyle = snowballColor;
-      ctx.strokeStyle = fgColor;
-      ctx.lineWidth = 0.7;
       ctx.globalAlpha = 0.92;
       ctx.beginPath();
       ctx.arc(curX, curY, 2.7, 0, Math.PI * 2);
       ctx.fill();
-      if (!dark) ctx.stroke();
-      ctx.restore();
+      if (!darkTheme) {
+        ctx.strokeStyle = fgColor;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      }
     }
 
-    // Update & Draw Snow Puff Bursts on Impact
+    // Snow Puff Bursts
     for (let i = snowPuffs.length - 1; i >= 0; i--) {
       const pf = snowPuffs[i];
       pf.x += pf.vx;
       pf.y += pf.vy;
-      pf.vy += 0.06; // Gentle gravity
+      pf.vy += 0.06;
       pf.life -= pf.decay;
 
       if (pf.life <= 0) {
@@ -896,19 +945,18 @@ tick();setInterval(tick,1000);
         continue;
       }
 
-      ctx.save();
       ctx.fillStyle = snowballColor;
       ctx.globalAlpha = pf.life * 0.85;
       ctx.beginPath();
       ctx.arc(pf.x, pf.y, pf.r * pf.life, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
 
-    // --- B. Several Other Children Joyfully Running Back & Forth Among the Trees ---
+    // Running Children
     const margin = Math.min(48, width * 0.05);
     const minBound = margin;
     const maxBound = Math.max(minBound + 100, width - margin);
+    const frameScale = dt * 0.06;
 
     for (let i = 0; i < runners.length; i++) {
       const r = runners[i];
@@ -916,8 +964,8 @@ tick();setInterval(tick,1000);
       if (r.pauseTimer > 0) {
         r.pauseTimer -= dt;
       } else {
-        r.x += r.dir * r.speed * (dt / 16.67);
-        r.stridePhase += 0.14 * r.speed * (dt / 16.67);
+        r.x += r.dir * r.speed * frameScale;
+        r.stridePhase += 0.14 * r.speed * frameScale;
 
         if (r.x >= maxBound) {
           r.x = maxBound;
@@ -930,10 +978,9 @@ tick();setInterval(tick,1000);
         }
       }
 
-      const groundY = getGroundY(r.x);
       drawChildFigure({
         x: r.x,
-        y: groundY,
+        y: getGroundY(r.x),
         dir: r.dir,
         scale: r.scale,
         fgColor,
@@ -944,43 +991,64 @@ tick();setInterval(tick,1000);
         scarfColor: r.scarfColor,
         hasPomHat: r.hasPomHat,
         isStanding: r.pauseTimer > 0
-      });
+      }, now);
     }
+    ctx.globalAlpha = 1;
   }
 
-  // --- Resize & Main Animation Loop ---
+  // --- Resize, Theme Listeners & Main Animation Loop ---
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     width = window.innerWidth;
     height = window.innerHeight;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const targetCount = Math.min(85, Math.max(35, Math.floor((width * height) / 16000)));
+    updateThemeState();
+
+    const targetCount = Math.min(72, Math.max(30, Math.floor((width * height) / 18500)));
     while (snowParticles.length < targetCount) {
-      snowParticles.push(createSnowParticle(true));
+      snowParticles.push(resetSnowParticle({}, true));
     }
     if (snowParticles.length > targetCount) {
       snowParticles.length = targetCount;
     }
 
-    buildTrees();
+    buildTreesAndCache();
     if (runners.length === 0) initChildren();
   }
 
+  darkMQ.addEventListener("change", () => {
+    updateThemeState();
+    buildTreesAndCache();
+  });
+
+  const themeObserver = new MutationObserver(() => {
+    updateThemeState();
+    buildTreesAndCache();
+  });
+  themeObserver.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+
+  let rafId = null;
   let lastFrameTime = performance.now();
+
   function render(now) {
+    if (document.hidden) {
+      rafId = null;
+      return;
+    }
+
     const dt = Math.min(50, now - lastFrameTime);
     lastFrameTime = now;
 
     ctx.clearRect(0, 0, width, height);
-    const dark = isDarkMode();
 
-    // 1. Snowfall & Crystalline Snowflakes
-    const dotColor = dark ? "rgba(255, 255, 255, 0.9)" : "rgba(165, 162, 155, 0.75)";
-    const crystalColor = dark ? "rgba(255, 255, 255, 0.95)" : "rgba(150, 147, 140, 0.85)";
+    // 1. Snowfall & Pre-rendered Snowflake Sprites
+    const dotColor = themeColors.dot;
+    const crystalSprite = darkTheme ? snowflakeSprites.dark : snowflakeSprites.light;
 
+    ctx.fillStyle = dotColor;
     for (let i = 0; i < snowParticles.length; i++) {
       const pt = snowParticles[i];
       pt.swayPhase += pt.swaySpeed;
@@ -989,22 +1057,25 @@ tick();setInterval(tick,1000);
       pt.angle += pt.spin;
 
       if (pt.y > height + 16) {
-        snowParticles[i] = createSnowParticle(false);
+        resetSnowParticle(pt, false);
         continue;
       }
       if (pt.x > width + 16) pt.x = -16;
       if (pt.x < -16) pt.x = width + 16;
 
       if (pt.isCrystal) {
-        drawCrystalSnowflake(pt.x, pt.y, pt.radius, pt.angle, crystalColor, pt.opacity);
-      } else {
+        const size = pt.radius * 2.5;
         ctx.save();
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.angle);
+        ctx.globalAlpha = pt.opacity;
+        ctx.drawImage(crystalSprite, -size * 0.5, -size * 0.5, size, size);
+        ctx.restore();
+      } else {
+        ctx.globalAlpha = pt.opacity;
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
-        ctx.fillStyle = dotColor;
-        ctx.globalAlpha = pt.opacity;
         ctx.fill();
-        ctx.restore();
       }
     }
 
@@ -1024,37 +1095,41 @@ tick();setInterval(tick,1000);
       const pulse = 0.65 + 0.35 * Math.sin(sp.twinkle);
       const alpha = Math.max(0, sp.life * pulse * 0.85);
       const r = sp.size * (0.5 + 0.5 * sp.life);
-      const spColor = sp.isGold
-        ? (dark ? "rgba(245, 212, 135, 1)" : "rgba(186, 142, 62, 1)")
-        : (dark ? "rgba(235, 240, 248, 1)" : "rgba(145, 152, 162, 1)");
 
-      ctx.save();
-      ctx.translate(sp.x, sp.y);
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = spColor;
+      ctx.fillStyle = sp.isGold ? themeColors.sparkleGold : themeColors.sparkleSilver;
       ctx.beginPath();
-      ctx.moveTo(0, -r * 1.6);
-      ctx.quadraticCurveTo(0, 0, r * 1.6, 0);
-      ctx.quadraticCurveTo(0, 0, 0, r * 1.6);
-      ctx.quadraticCurveTo(0, 0, -r * 1.6, 0);
-      ctx.quadraticCurveTo(0, 0, 0, -r * 1.6);
+      ctx.moveTo(sp.x, sp.y - r * 1.6);
+      ctx.quadraticCurveTo(sp.x, sp.y, sp.x + r * 1.6, sp.y);
+      ctx.quadraticCurveTo(sp.x, sp.y, sp.x, sp.y + r * 1.6);
+      ctx.quadraticCurveTo(sp.x, sp.y, sp.x - r * 1.6, sp.y);
+      ctx.quadraticCurveTo(sp.x, sp.y, sp.x, sp.y - r * 1.6);
       ctx.fill();
-      ctx.restore();
     }
-    drawSantaRig(now, dark);
+    ctx.globalAlpha = 1;
+    drawSantaRig(now);
 
-    // 3. Bottom Christmas Trees with Multi-Colored Twinkling Lights
-    drawTreesAndGround(now, dark);
+    // 3. Cached Bottom Pine Trees & Fast Twinkling Lights
+    drawTreesAndLights(now);
 
-    // 4. Children Playing Snowball Fight & Running Among the Trees
-    updateAndDrawChildren(now, dt, dark);
+    // 4. Children Playing Snowball Fight & Running
+    updateAndDrawChildren(now, dt);
 
-    requestAnimationFrame(render);
+    rafId = requestAnimationFrame(render);
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !rafId && !reducedMotion.matches) {
+      lastFrameTime = performance.now();
+      rafId = requestAnimationFrame(render);
+    }
+  });
 
   window.addEventListener("resize", resize);
   resize();
-  requestAnimationFrame(render);
+  if (!reducedMotion.matches) {
+    rafId = requestAnimationFrame(render);
+  }
 })();
 </script>
 </body>
